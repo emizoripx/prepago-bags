@@ -94,7 +94,11 @@
                                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; margin-top: 0.5rem; background: #ffffff; padding: 0.5rem 0.75rem; border-radius: 0.375rem; border: 1px solid #d1fae5;">
                                     <div>
                                         <span style="color: #64748b; font-size: 0.6875rem;">Firma / Certificado:</span><br>
-                                        {!! $has_existing_certificate ? '<strong style="color:#059669;">✓ Detectado</strong>' : '<strong style="color:#d97706;">! Falta subir</strong>' !!}
+                                        @if((int)($modality_code ?? 1) === 2)
+                                            <strong style="color:#059669;">✓ No requiere (Computarizada)</strong>
+                                        @else
+                                            {!! $has_existing_certificate ? '<strong style="color:#059669;">✓ Detectado</strong>' : '<strong style="color:#d97706;">! Falta subir</strong>' !!}
+                                        @endif
                                     </div>
                                     <div>
                                         <span style="color: #64748b; font-size: 0.6875rem;">CUIS Operaciones:</span><br>
@@ -156,6 +160,11 @@
                                 @error('system_code') <span style="display: block; color: #ef4444; font-size: 0.75rem; margin-top: 0.25rem;">{{ $message }}</span> @enderror
                             </div>
 
+                            @if((int)($modality_code ?? 1) === 2)
+                                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 0.625rem 0.75rem; border-radius: 0.5rem; font-size: 0.75rem;">
+                                    <strong>Modalidad Computarizada en Línea:</strong> esta compañía no requiere certificado digital (.p12 / .pfx). Solo ingresa el Token SIN.
+                                </div>
+                            @else
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                                 <!-- Certificado P12 -->
                                 <div>
@@ -172,6 +181,7 @@
                                     @error('certificate_password') <span style="display: block; color: #ef4444; font-size: 0.75rem; margin-top: 0.25rem;">{{ $message }}</span> @enderror
                                 </div>
                             </div>
+                            @endif
                         </div>
                     @endif
                 </div>

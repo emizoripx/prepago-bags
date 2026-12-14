@@ -54,6 +54,7 @@ class MigrateToPartnerModal extends Component
     // Certificate
     public $certificate_file;
     public $certificate_password;
+    public $modality_code = 1; // 1 = Electrónica en Línea, 2 = Computarizada en Línea
     public $is_already_partner = false;
 
     protected $listeners = ['openMigrateToPartnerModal' => 'openModal'];
@@ -80,6 +81,7 @@ class MigrateToPartnerModal extends Component
         
         // Determinar entorno inicial con fallback inteligente según tokens configurados
         $accountPrepago = AccountPrepagoBags::where('company_id', $company->id)->first();
+        $this->modality_code = (int)($accountPrepago->modality_code ?? ($company->settings->modality_code ?? 1));
         $phase = $accountPrepago->phase ?? 'Testing';
         $isTesting = in_array(strtolower($phase), ['testing', 'piloto testing', 'piloto']);
         $this->target_environment = $isTesting ? 'testing' : 'production';
@@ -156,6 +158,9 @@ class MigrateToPartnerModal extends Component
 
         $onboarding = $remoteStatus['onboarding'] ?? $remoteStatus;
         $companyData = $onboarding['company'] ?? [];
+        if (!empty($companyData['modality_code'])) {
+            $this->modality_code = (int) $companyData['modality_code'];
+        }
 
         $this->has_existing_credentials = false;
         $this->has_existing_certificate = false;
@@ -211,13 +216,15 @@ class MigrateToPartnerModal extends Component
 
     public function migrate()
     {
+        $isComputarizada = ((int) $this->modality_code === 2);
+
         // Validar únicamente si no cuenta con credenciales previas o si decidió cambiarlas
         $rules = [];
         if (!$this->has_existing_credentials || $this->show_credentials_form) {
             if (!$this->has_existing_sin_token || !empty($this->sin_token)) {
                 $rules['sin_token'] = 'required|string';
             }
-            if (!$this->has_existing_certificate || !empty($this->certificate_file)) {
+            if (!$isComputarizada && (!$this->has_existing_certificate || !empty($this->certificate_file))) {
                 $rules['certificate_file'] = 'required|file|max:2048';
                 $rules['certificate_password'] = 'required|string';
             }
@@ -228,7 +235,10 @@ class MigrateToPartnerModal extends Component
         }
 
         if ($this->is_already_partner && empty($this->certificate_file) && empty($this->sin_token)) {
-            $this->addError('general', 'Debe ingresar un nuevo Certificado o un nuevo Token SIN para actualizar.');
+            $msg = $isComputarizada
+                ? 'Debe ingresar un nuevo Token SIN para actualizar.'
+                : 'Debe ingresar un nuevo Certificado o un nuevo Token SIN para actualizar.';
+            $this->addError('general', $msg);
             return;
         }
 
@@ -296,11 +306,11 @@ class MigrateToPartnerModal extends Component
             }
 
             // 2. Subir Credenciales (solo si se cargaron nuevas o se actualizó el token)
-            if (!empty($this->certificate_file) || !empty($this->sin_token)) {
+            if ((!$isComputarizada && !empty($this->certificate_file)) || !empty($this->sin_token)) {
                 $partnerService->uploadCredentials(
                     $tenantId, 
-                    $this->certificate_file, 
-                    $this->certificate_password, 
+                    $isComputarizada ? null : $this->certificate_file, 
+                    $isComputarizada ? null : $this->certificate_password, 
                     $this->sin_token, 
                     $this->system_code
                 );
